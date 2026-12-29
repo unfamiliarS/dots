@@ -9,6 +9,16 @@ Singleton {
     FontLoader {
         source: "../../assets/fonts/MaterialSymbolsRounded.ttf"
     }
+    // Quickshell may have started before the font package was installed.
+    FontLoader {
+        id: keyIconFont
+        source: Config.options.appearance.fonts.iconNerd === "JetBrains Mono NF"
+            ? "file:///usr/share/fonts/nerd-fonts/JetBrainsMono/JetBrainsMonoNerdFontMono-Regular.ttf"
+            : ""
+    }
+    readonly property string keyIconFamily: keyIconFont.status === FontLoader.Ready
+        ? keyIconFont.name : font.family.iconNerd
+
     property QtObject m3colors
     property QtObject animation
     property QtObject animationCurves

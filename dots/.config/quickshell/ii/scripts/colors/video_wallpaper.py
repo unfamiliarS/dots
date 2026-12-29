@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep one hardware-decoded mpvpaper instance per Hyprland output."""
+"""Keep one mpvpaper instance per Hyprland output."""
 
 import fcntl
 import json
@@ -13,10 +13,20 @@ import time
 
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
-OPTIONS = ("no-audio loop hwdec=vaapi-copy scale=bilinear interpolation=no "
+OPTIONS = ("no-audio loop scale=bilinear interpolation=no "
            "video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 "
            "video-align-x=0.5 video-align-y=0.5 load-scripts=no")
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".avi", ".mov"}
+
+
+def player_options():
+    # Keep machine-specific mpv options outside the synchronized files.
+    local = CONFIG / "hypr/custom/mpvpaper.options"
+    try:
+        extra = local.read_text().strip()
+    except FileNotFoundError:
+        return OPTIONS
+    return f"{OPTIONS} {extra}" if extra else OPTIONS
 
 
 def outputs():
@@ -41,6 +51,7 @@ def stop_player(player):
 
 
 def supervise(video, session):
+    options = player_options()
     players = {}
     retries = {}
     stopping = False
@@ -76,11 +87,11 @@ def supervise(video, session):
             for name in sorted(monitors - players.keys()):
                 if stopping or now < retries.get(name, (0, 0))[0]:
                     continue
-                player = subprocess.Popen(["mpvpaper", "-o", OPTIONS, name, str(video)],
+                player = subprocess.Popen(["mpvpaper", "-o", options, name, str(video)],
                                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                           stderr=subprocess.DEVNULL)
                 players[name] = (player, now)
-                logging.info("%s: started mpvpaper PID %d with vaapi-copy", name, player.pid)
+                logging.info("%s: started mpvpaper PID %d", name, player.pid)
             time.sleep(1)
     finally:
         for player, _ in players.values():

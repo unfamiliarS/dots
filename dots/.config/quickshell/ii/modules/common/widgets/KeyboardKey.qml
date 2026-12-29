@@ -35,7 +35,9 @@ Rectangle {
         StyledText {
             id: keyText
             anchors.centerIn: parent
-            font.family: Appearance.font.family.monospace
+            // Keep the configured text font for ordinary key labels.
+            font.family: /[\uE000-\uF8FF\uDB80-\uDBBF]/.test(root.key)
+                ? Appearance.keyIconFamily : Appearance.font.family.monospace
             font.pixelSize: root.pixelSize
             text: key
         }

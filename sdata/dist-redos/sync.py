@@ -22,28 +22,41 @@ DATA = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share")
 STATE = Path(os.getenv("XDG_STATE_HOME") or HOME / ".local/state")
 HYPR = CONFIG / "hypr"
 SHELL = CONFIG / "quickshell/ii"
-PACKAGES = ("hyprland", "aquamarine", "hypridle", "hyprsunset", "quickshell", "mpvpaper")
+MAIN_PACKAGES = ("hyprland", "aquamarine", "hypridle", "hyprsunset", "quickshell", "mpvpaper",
+                 "kitty", "starship", "jetbrainsmono-nerd-fonts")
 
 
-def packages():
+def dependency_names(source):
+    install = (source / "sdata/dist-redos/install.sh").read_text()
+    block = re.search(r"(?ms)^packages=\(\n(.*?)^\)", install)
+    if not block:
+        raise ValueError("Не найден список зависимостей в install.sh")
+    names = block[1].split()
+    if not names or not all(re.fullmatch(r"[a-zA-Z0-9_+.-]+", name) for name in names):
+        raise ValueError("Некорректный список зависимостей в install.sh")
+    return tuple(dict.fromkeys((*MAIN_PACKAGES, *names)))
+
+
+def packages(names):
     result = subprocess.run(["rpm", "-q", "--qf", "%{NAME} %{VERSION}-%{RELEASE} %{PAYLOADDIGEST}\\n",
-                             *PACKAGES], stdout=subprocess.PIPE, text=True)
+                             *names], stdout=subprocess.PIPE, text=True)
     installed = {}
     for line in result.stdout.splitlines():
         fields = line.split()
-        if len(fields) == 3 and fields[0] in PACKAGES:
+        if len(fields) == 3 and fields[0] in names:
             name, version, digest = fields
             installed[name] = (version, digest)
     return installed
 
 
-def check_packages():
+def check_packages(source):
     reference = {}
     if zipfile.is_zipfile(sys.argv[0]):
         with zipfile.ZipFile(sys.argv[0]) as bundle:
             reference = json.loads(bundle.read("rpm.json"))
-    installed = packages()
-    for name in PACKAGES:
+    names = dependency_names(source)
+    installed = packages(names)
+    for name in names:
         if name not in installed:
             print(f"Отсутствует RPM {name}")
             continue
@@ -51,7 +64,20 @@ def check_packages():
         status = ""
         if name in reference and digest != "(none)" and reference[name][1] != "(none)":
             status = "совпадает" if digest == reference[name][1] else "другая сборка"
-        print(f"RPM  {name} {version}  {status}")
+        if name in MAIN_PACKAGES or status == "другая сборка":
+            print(f"RPM  {name} {version}  {status}".rstrip())
+    print(f"Проверка RPM: установлено {len(installed)} из {len(names)}.")
+
+
+def check_fonts(source):
+    appearance = source / "dots/.config/quickshell/ii/modules/common/Appearance.qml"
+    for filename in re.findall(r'file://(/usr/share/fonts/[^"]+\.ttf)"', appearance.read_text()):
+        if not Path(filename).is_file():
+            print(f"Не найден шрифт Quickshell {filename}")
+            print("Для установки недостающих пакетов запустите ./setup install-deps из форка.")
+    symbols = SHELL / "assets/fonts/MaterialSymbolsRounded.ttf"
+    if not symbols.is_file():
+        print(f"Не найден шрифт панели {symbols}. Для восстановления запустите ./setup install-files.")
 
 
 def export(destination):
@@ -59,7 +85,7 @@ def export(destination):
         file.write(b"#!/usr/bin/env python3\n")
         with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as bundle:
             bundle.write(__file__, "__main__.py")
-            bundle.writestr("rpm.json", json.dumps(packages()))
+            bundle.writestr("rpm.json", json.dumps(packages(dependency_names(ROOT))))
             for folder in ("dots/.config", "sdata/dist-redos"):
                 for path in sorted((ROOT / folder).rglob("*")):
                     if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts:
@@ -185,6 +211,8 @@ class Plan:
 
 def check_sources(directory):
     for path in directory.rglob("*"):
+        if path.is_symlink() or not path.is_file():
+            continue
         if path.suffix == ".py":
             compile(path.read_bytes(), str(path), "exec")
         elif path.suffix == ".sh":
@@ -194,14 +222,17 @@ def check_sources(directory):
             subprocess.run(["bash", "-n"], input=script, check=True)
 
 
-
 def prepare_shell(plan, work, source):
     sys.path.insert(0, str(source / "sdata/dist-redos"))
     import settings
     tree = source / "dots/.config/quickshell/ii"
+    formatter = Path("/usr/lib64/qt6/bin/qmlformat")
     for path in sorted(tree.rglob("*")):
         if path.is_file() and not path.is_symlink():
-            plan.copy(path, SHELL / path.relative_to(tree), stat.S_IMODE(path.stat().st_mode))
+            target = SHELL / path.relative_to(tree)
+            plan.copy(path, target, stat.S_IMODE(path.stat().st_mode))
+            if target in plan.changes and path.suffix == ".qml" and formatter.is_file():
+                subprocess.run([formatter, path], stdout=subprocess.DEVNULL, check=True)
     for name in ("services/SongRec.qml", "modules/common/models/quickToggles/MusicRecognitionToggle.qml",
                  "modules/ii/sidebarRight/quickToggles/androidStyle/AndroidMusicRecognition.qml"):
         plan.add(SHELL / name, None)
@@ -337,10 +368,11 @@ def main():
         raise ValueError("Запускайте от своего пользователя, без sudo")
     if not (SHELL / "shell.qml").is_file():
         raise ValueError(f"Не найден установленный dot-4 в {SHELL}")
-    check_packages()
     with tempfile.TemporaryDirectory(prefix="end4-check.") as temp:
         work = Path(temp)
         tools = sources(work)
+        check_packages(tools)
+        check_fonts(tools)
         check_sources(tools / "dots")
         check_sources(tools / "sdata/dist-redos")
         print("Синтаксис скриптов проекта проверен")
@@ -354,8 +386,10 @@ def main():
         elif args.apply:
             plan.apply()
             print(f"Обновлено файлов: {len(plan.changes)}.")
-            if any(path.is_relative_to(CONFIG) for path in plan.changes):
-                print("Перезапустите MC и войдите в Hyprland заново.")
+            if CONFIG / "mc/ini" in plan.changes or DATA / "mc/skins/end4-dark.ini" in plan.changes:
+                print("Перезапустите MC для применения скина.")
+            if any(path.is_relative_to(HYPR) for path in plan.changes):
+                print("Для применения настроек запуска войдите в Hyprland заново.")
         else:
             options = "--apply"
             print(f"Различий: {len(plan.changes)}. Для применения запустите с {options}.")

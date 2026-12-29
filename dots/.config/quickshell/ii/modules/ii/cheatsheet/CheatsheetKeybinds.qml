@@ -58,7 +58,7 @@ Item {
 
     property var keyBlacklist: ["Super_L"]
     property var keySubstitutions: Object.assign({
-        "Super": "",
+        "Super": "",
         "mouse_up": "Scroll ↓",    // ikr, weird
         "mouse_down": "Scroll ↑",  // trust me bro
         "mouse:272": "LMB",
@@ -126,18 +126,17 @@ Item {
                                         for (var i = 0; i < keybindSection.modelData.keybinds.length; i++) {
                                             const keybind = keybindSection.modelData.keybinds[i];
 
+                                            // Build labels from the original modifiers on every change.
+                                            let mods = keybind.mods.map(mod => keySubstitutions[mod] || mod);
                                             if (!Config.options.cheatsheet.splitButtons) {
-                                                for (var j = 0; j < keybind.mods.length; j++) {
-                                                    keybind.mods[j] = keySubstitutions[keybind.mods[j]] || keybind.mods[j];
-                                                }
-                                                keybind.mods = [keybind.mods.join(' ') ]
-                                                keybind.mods[0] += !keyBlacklist.includes(keybind.key) && keybind.mods[0].length ? ' ' : ''
-                                                keybind.mods[0] += !keyBlacklist.includes(keybind.key) ? (keySubstitutions[keybind.key] || keybind.key) : ''
-                                            } 
+                                                if (!keyBlacklist.includes(keybind.key))
+                                                    mods.push(keySubstitutions[keybind.key] || keybind.key);
+                                                mods = [mods.join(" ")];
+                                            }
 
                                             result.push({
                                                 "type": "keys",
-                                                "mods": keybind.mods,
+                                                "mods": mods,
                                                 "key": keybind.key,
                                             });
                                             result.push({
@@ -165,7 +164,7 @@ Item {
                                                     model: modelData.mods
                                                     delegate: KeyboardKey {
                                                         required property var modelData
-                                                        key: keySubstitutions[modelData] || modelData
+                                                        key: modelData
                                                         pixelSize: Config.options.cheatsheet.fontSize.key
                                                     }
                                                 }

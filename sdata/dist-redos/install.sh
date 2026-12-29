@@ -8,7 +8,7 @@ packages=(
     cairo-devel dbus-devel gobject-introspection-devel glib2-devel wayland-devel
     libadwaita-devel libsoup3-devel gtk4-devel libportal-gtk4
     bc curl git jq rsync ripgrep yq xdg-utils fontconfig
-    bash starship kitty fuzzel wl-clipboard cliphist wlogout wtype ydotool
+    bash starship jetbrainsmono-nerd-fonts kitty fuzzel wl-clipboard cliphist wlogout wtype ydotool
     grim slurp swappy tesseract tesseract-langpack-eng tesseract-langpack-rus
     ImageMagick ffmpeg mpv libqalculate qalculate translate-shell
     playerctl pavucontrol cava easyeffects wireplumber
@@ -19,7 +19,7 @@ packages=(
 if [[ $SUBCMD_NAME == install || $SUBCMD_NAME == install-deps ]]; then
     if [[ ${SKIP_ALLDEPS:-false} != true ]]; then
         extra_repos=()
-        if ! rpm -q --quiet cliphist; then
+        if ! rpm -q --quiet cliphist || ! rpm -q --quiet jetbrainsmono-nerd-fonts; then
             extra_repos+=(--enablerepo=stapel80,stapel80-updates)
         fi
         sudo dnf --refresh "${extra_repos[@]}" \

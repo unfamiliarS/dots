@@ -55,6 +55,8 @@ GroupButton {
                 id: textItem
                 anchors.centerIn: parent
                 color: root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                font.family: /[\uE000-\uF8FF\uDB80-\uDBBF]/.test(root.buttonText)
+                    ? Appearance.keyIconFamily : defaultFont
                 text: root.buttonText
             }
         }
