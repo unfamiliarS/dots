@@ -23,7 +23,6 @@ Item {
     property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
-    property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real scale: Config.options.overview.scale
     property color activeBorderColor: Appearance.colors.colSecondary
@@ -174,27 +173,25 @@ Item {
 
             Repeater { // Window repeater
                 model: ScriptModel {
-                    values: {
-                        // console.log(JSON.stringify(ToplevelManager.toplevels.values.map(t => t), null, 2))
-                        return ToplevelManager.toplevels.values.filter((toplevel) => {
-                            const address = `0x${toplevel.HyprlandToplevel?.address}`
-                            var win = windowByAddress[address]
-                            const inWorkspaceGroup = (root.workspaceGroup * root.workspacesShown < win?.workspace?.id && win?.workspace?.id <= (root.workspaceGroup + 1) * root.workspacesShown)
-                            return inWorkspaceGroup;
-                        })
-                    }
+                    // Hyprland owns workspace membership. A Wayland preview can lag behind
+                    // a recreated window, so keep its icon and actions available without one.
+                    values: root.windows.filter(win => {
+                        const id = win.workspace.id
+                        return id > root.workspaceGroup * root.workspacesShown
+                            && id <= (root.workspaceGroup + 1) * root.workspacesShown
+                    }).map(win => win.address)
                 }
                 delegate: OverviewWindow {
                     id: window
                     required property var modelData
                     property int monitorId: windowData?.monitor
                     property var monitor: HyprlandData.monitors.find(m => m.id == monitorId)
-                    property var address: `0x${modelData.HyprlandToplevel.address}`
-                    toplevel: modelData
+                    readonly property string address: modelData
+                    toplevel: root.toplevels.values.find(t => `0x${t.HyprlandToplevel?.address}` === address) ?? null
                     monitorData: this.monitor
                     scale: root.scale
                     widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
-                    windowData: windowByAddress[address]
+                    windowData: root.windowByAddress[address]
 
                     property bool atInitPosition: (initX == x && initY == y)
 
@@ -247,8 +244,8 @@ Item {
                         id: dragArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onEntered: hovered = true // For hover color change
-                        onExited: hovered = false // For hover color change
+                        onEntered: window.hovered = true
+                        onExited: window.hovered = false
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         drag.target: parent
                         onPressed: (mouse) => {

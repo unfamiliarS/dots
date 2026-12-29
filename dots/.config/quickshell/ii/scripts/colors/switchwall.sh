@@ -109,6 +109,7 @@ switch() {
     cursorposy=$(bc <<< "scale=0; ($cursorposy - $screeny) * $scale / 1")
     cursorposy_inverted=$((screensizey - cursorposy))
 
+    local palette_image=""
     matugen_args=(--source-color-index 0)
 
     if [[ "$color_flag" == "1" ]]; then
@@ -120,7 +121,9 @@ switch() {
             exit 0
         fi
 
-        check_and_prompt_upscale "$imgpath" &
+        if [[ -z "$noswitch_flag" ]]; then
+            check_and_prompt_upscale "$imgpath" &
+        fi
 
         if is_video "$imgpath"; then
             mkdir -p "$THUMBNAIL_DIR"
@@ -150,31 +153,37 @@ switch() {
                 exit 0
             fi
 
-            python3 "$VIDEO_PLAYER" --stop || return 1
-            # Set wallpaper path
-            set_wallpaper_path "$imgpath"
-
-            # Extract first frame for color generation
-            thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
-            ffmpeg -y -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null
-
-            # Set thumbnail path
-            set_thumbnail_path "$thumbnail"
-
-            if [ -f "$thumbnail" ]; then
-                matugen_args+=(image "$thumbnail")
-                generate_colors_material_args=(--path "$thumbnail")
+            # Use the same still frame for scheme selection and palette generation.
+            local thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
+            if [[ -z "$noswitch_flag" || ! -s "$thumbnail" ]]; then
+                ffmpeg -y -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null || return 1
+            fi
+            palette_image="$thumbnail"
+            if [[ -z "$noswitch_flag" ]]; then
+                python3 "$VIDEO_PLAYER" --stop || return 1
+                set_wallpaper_path "$imgpath"
+                set_thumbnail_path "$thumbnail"
                 python3 "$VIDEO_PLAYER" "$imgpath" </dev/null >/dev/null 2>&1 &
-            else
-                echo "Cannot create image to colorgen"
-                exit 1
             fi
         else
-            matugen_args+=(image "$imgpath")
-            generate_colors_material_args=(--path "$imgpath")
-            python3 "$VIDEO_PLAYER" --stop || return 1
-            # Update wallpaper path in config
-            set_wallpaper_path "$imgpath"
+            palette_image="$imgpath"
+            if [[ -z "$noswitch_flag" ]]; then
+                python3 "$VIDEO_PLAYER" --stop || return 1
+                set_wallpaper_path "$imgpath"
+            fi
+        fi
+        matugen_args+=(image "$palette_image")
+        generate_colors_material_args=(--path "$palette_image")
+    fi
+
+    if [[ "$type_flag" == auto ]]; then
+        type_flag=scheme-tonal-spot
+        if [[ -f "$palette_image" ]]; then
+            local detected_type
+            detected_type="$(detect_scheme_type_from_image "$palette_image")"
+            if [[ " ${allowed_types[*]} " == *" $detected_type "* && "$detected_type" != auto ]]; then
+                type_flag="$detected_type"
+            fi
         fi
     fi
 
@@ -317,7 +326,7 @@ main() {
     fi
 
     # Validate type_flag (allow 'auto' as well)
-    allowed_types=(scheme-content scheme-expressive scheme-fidelity scheme-fruit-salad scheme-monochrome scheme-neutral scheme-rainbow scheme-tonal-spot auto)
+    local allowed_types=(scheme-content scheme-expressive scheme-fidelity scheme-fruit-salad scheme-monochrome scheme-neutral scheme-rainbow scheme-tonal-spot auto)
     valid_type=0
     for t in "${allowed_types[@]}"; do
         if [[ "$type_flag" == "$t" ]]; then
@@ -340,30 +349,6 @@ main() {
         set_accent_color ""
         color_flag=""
         color=""
-    fi
-
-    # If type_flag is 'auto', detect scheme type from image (after imgpath is set)
-    if [[ "$type_flag" == "auto" ]]; then
-        if [[ -n "$imgpath" && -f "$imgpath" ]]; then
-            detected_type="$(detect_scheme_type_from_image "$imgpath")"
-            # Only use detected_type if it's valid
-            valid_detected=0
-            for t in "${allowed_types[@]}"; do
-                if [[ "$detected_type" == "$t" && "$detected_type" != "auto" ]]; then
-                    valid_detected=1
-                    break
-                fi
-            done
-            if [[ $valid_detected -eq 1 ]]; then
-                type_flag="$detected_type"
-            else
-                echo "[switchwall] Warning: Could not auto-detect a valid scheme, defaulting to 'scheme-tonal-spot'" >&2
-                type_flag="scheme-tonal-spot"
-            fi
-        else
-            echo "[switchwall] Warning: No image to auto-detect scheme from, defaulting to 'scheme-tonal-spot'" >&2
-            type_flag="scheme-tonal-spot"
-        fi
     fi
 
     switch "$imgpath" "$mode_flag" "$type_flag" "$color_flag" "$color"
