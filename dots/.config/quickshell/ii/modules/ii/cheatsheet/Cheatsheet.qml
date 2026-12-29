@@ -4,7 +4,6 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt.labs.synchronizer
 import Qt5Compat.GraphicalEffects
 import Quickshell.Io
 import Quickshell
@@ -140,9 +139,8 @@ Scope { // Scope
                             id: tabBar
                             tabButtonList: root.tabButtonList
 
-                            Synchronizer on currentIndex {
-                                property alias source: swipeView.currentIndex
-                            }
+                            currentIndex: swipeView.currentIndex
+                            onCurrentIndexChanged: if (swipeView.currentIndex !== currentIndex) swipeView.currentIndex = currentIndex
                         }
                     }
 

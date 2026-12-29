@@ -12,21 +12,10 @@ ContentPage {
 
         ConfigSwitch {
             buttonIcon: "hardware"
-            text: Translation.tr("Shell & utilities")
+            text: Translation.tr("Shell & terminal")
             checked: Config.options.appearance.wallpaperTheming.enableAppsAndShell
             onCheckedChanged: {
                 Config.options.appearance.wallpaperTheming.enableAppsAndShell = checked;
-            }
-        }
-        ConfigSwitch {
-            buttonIcon: "tv_options_input_settings"
-            text: Translation.tr("Qt apps")
-            checked: Config.options.appearance.wallpaperTheming.enableQtApps
-            onCheckedChanged: {
-                Config.options.appearance.wallpaperTheming.enableQtApps = checked;
-            }
-            StyledToolTip {
-                text: Translation.tr("Shell & utilities theming must also be enabled")
             }
         }
         ConfigSwitch {
@@ -37,7 +26,7 @@ ContentPage {
                 Config.options.appearance.wallpaperTheming.enableTerminal = checked;
             }
             StyledToolTip {
-                text: Translation.tr("Shell & utilities theming must also be enabled")
+                text: Translation.tr("Shell & terminal theming must also be enabled")
             }
         }
         ConfigRow {

@@ -52,6 +52,7 @@ Scope {
             target: GlobalStates
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) {
+                    HyprlandXkb.refreshLayout();
                     lockContext.reset();
                     lockContext.tryFingerUnlock();
                 }
@@ -110,6 +111,7 @@ Scope {
             root.lock();
         }
         function focus(): void {
+            HyprlandXkb.refreshLayout();
             lockContext.shouldReFocus();
         }
     }
@@ -129,6 +131,7 @@ Scope {
             + "decides to keyboard-unfocus the lock screen"
 
         onPressed: {
+            HyprlandXkb.refreshLayout();
             lockContext.shouldReFocus();
         }
     }

@@ -31,12 +31,19 @@ mkdir -p "$PICTURES_DIR/Wallpapers"
 page=$((1 + RANDOM % 1000));
 response=$(curl "https://konachan.net/post.json?tags=rating%3Asafe&limit=1&page=$page")
 link=$(echo "$response" | jq '.[0].file_url' -r);
-ext=$(echo "$link" | awk -F. '{print $NF}')
+[[ $link == https://* ]] || exit 1
+filename=${link%%[?#]*}
+ext=${filename##*.}
+[[ ${ext,,} =~ ^(png|jpe?g|webp|gif|avif)$ ]] || exit 1
 downloadPath="$PICTURES_DIR/Wallpapers/random_wallpaper.$ext"
 illogicalImpulseConfigPath="$HOME/.config/illogical-impulse/config.json"
 currentWallpaperPath=$(jq -r '.background.wallpaperPath' $illogicalImpulseConfigPath)
 if [ "$downloadPath" == "$currentWallpaperPath" ]; then
     downloadPath="$PICTURES_DIR/Wallpapers/random_wallpaper-1.$ext"
 fi
-curl "$link" -o "$downloadPath"
+temp=$(mktemp "$PICTURES_DIR/Wallpapers/.end4.XXXXXXXX") || exit 1
+trap 'rm -f -- "$temp"' EXIT
+curl -fsSL "$link" -o "$temp" || exit 1
+identify -ping "$temp" >/dev/null 2>&1 || exit 1
+mv -f -- "$temp" "$downloadPath" || exit 1
 "$SCRIPT_DIR/../switchwall.sh" --image "$downloadPath"

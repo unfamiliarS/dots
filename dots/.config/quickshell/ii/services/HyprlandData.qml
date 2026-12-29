@@ -22,6 +22,33 @@ Singleton {
     property var monitors: []
     property var layers: ({})
 
+    property var workspaceDefaults: []
+
+    Process {
+        id: getWorkspaceRules
+        command: ["hyprctl", "-j", "workspacerules"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const rules = JSON.parse(text).filter(rule => rule.default && rule.monitor && /^\d+$/.test(rule.workspaceString))
+                    .sort((a, b) => Number(a.workspaceString) - Number(b.workspaceString));
+                root.workspaceDefaults = rules.length > 1 && rules.every((rule, i) => Number(rule.workspaceString) === i * 10 + 1)
+                    ? rules.map(rule => rule.monitor) : [];
+            }
+        }
+    }
+
+    function localWorkspaceNumber(id, monitorName) {
+        if (!workspaceDefaults.includes(monitorName)) return id;
+        const page = Math.floor((id - 1) / (10 * workspaceDefaults.length));
+        return page * 10 + (id - 1) % 10 + 1;
+    }
+
+    function stepWorkspace(monitorName, amount) {
+        const config = Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config");
+        Quickshell.execDetached([config + "/hypr/hyprland/scripts/workspace_action.sh",
+            "workspace", amount, monitorName]);
+    }
+
     // Convenient stuff
 
     function toplevelsForWorkspace(workspace) {
@@ -80,6 +107,7 @@ Singleton {
     }
 
     Component.onCompleted: {
+        getWorkspaceRules.running = true;
         updateAll();
     }
 
@@ -89,6 +117,7 @@ Singleton {
         function onRawEvent(event) {
             // console.log("Hyprland raw event:", event.name);
             if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
+            if (event.name === "configreloaded") getWorkspaceRules.running = true;
             updateAll()
         }
     }
@@ -141,7 +170,7 @@ Singleton {
             onStreamFinished: {
                 var rawWorkspaces = JSON.parse(workspacesCollector.text);
                 // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
-                root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
+                root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id < 2147483647 - 1024);
                 let tempWorkspaceById = {};
                 for (var i = 0; i < root.workspaces.length; ++i) {
                     var ws = root.workspaces[i];

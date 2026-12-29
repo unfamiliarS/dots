@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
+import Quickshell.Io
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 
@@ -10,7 +11,8 @@ MouseArea {
     id: root
     required property var fileModelData
     property bool isDirectory: fileModelData.fileIsDir
-    property bool useThumbnail: Images.isValidImageByName(fileModelData.fileName)
+    readonly property bool isVideo: !isDirectory && Wallpapers.videoExtensions.includes(fileModelData.fileName.split(".").pop().toLowerCase())
+    property bool useThumbnail: isVideo || Images.isValidImageByName(fileModelData.fileName)
 
     property alias colBackground: background.color
     property alias colText: wallpaperItemName.color
@@ -60,7 +62,20 @@ MouseArea {
                     active: root.useThumbnail
                     sourceComponent: ThumbnailImage {
                         id: thumbnailImage
+                        thumbnailSizeName: root.isVideo ? "x-large" : Images.thumbnailSizeNameForDimensions(sourceSize.width, sourceSize.height)
                         generateThumbnail: false
+                        Process {
+                            id: videoPreview
+                            running: root.isVideo
+                            command: ["python3", Wallpapers.videoThumbnailScriptPath, thumbnailImage.sourcePath,
+                                      FileUtils.trimFileProtocol(thumbnailImage.thumbnailPath),
+                                      String(Images.thumbnailSizes[thumbnailImage.thumbnailSizeName])]
+                            onExited: exitCode => {
+                                if (exitCode !== 0) return;
+                                thumbnailImage.source = "";
+                                thumbnailImage.source = thumbnailImage.thumbnailPath;
+                            }
+                        }
                         sourcePath: fileModelData.filePath
 
                         cache: false

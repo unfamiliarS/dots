@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qt.labs.synchronizer
 import Quickshell
 import qs.services
 import qs.modules.common
@@ -37,9 +36,8 @@ RowLayout {
 
         TrayOverflowMenu {
             id: trayOverflowLayout
-            Synchronizer on active {
-                property alias source: root.overflowOpen
-            }
+            active: root.overflowOpen
+            onActiveChanged: if (root.overflowOpen !== active) root.overflowOpen = active
         }
 
         BarToolTip {

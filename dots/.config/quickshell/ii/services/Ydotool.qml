@@ -10,7 +10,11 @@ Singleton {
     property list<int> altKeys: [56, 100] // Keycodes for Alt keys (left and right) 
     property list<int> ctrlKeys: [29, 97] // Keycodes for Ctrl keys (left and right)
 
+    property bool hasPressedKey: false
+
     function releaseAllKeys() {
+        if (!root.hasPressedKey) return;
+        root.hasPressedKey = false;
         const keycodes = Array.from(Array(249).keys());
         Quickshell.execDetached([
             "ydotool",
@@ -30,6 +34,7 @@ Singleton {
     }
 
     function press(keycode) {
+        root.hasPressedKey = true;
         Quickshell.execDetached([
             "ydotool",
             "key", "--key-delay", "0",

@@ -88,9 +88,9 @@ Item {
     WheelHandler {
         onWheel: (event) => {
             if (event.angleDelta.y < 0)
-                Hyprland.dispatch(`workspace r+1`);
+                HyprlandData.stepWorkspace(root.monitor?.name, "+1");
             else if (event.angleDelta.y > 0)
-                Hyprland.dispatch(`workspace r-1`);
+                HyprlandData.stepWorkspace(root.monitor?.name, "-1");
         }
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
     }
@@ -196,6 +196,7 @@ Item {
 
             Button {
                 id: button
+                readonly property int localNumber: HyprlandData.localWorkspaceNumber(workspaceValue, root.monitor?.name)
                 property int workspaceValue: workspaceGroup * root.workspacesShown + index + 1
                 implicitHeight: vertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.barHeight
                 implicitWidth: vertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.verticalBarWidth
@@ -224,7 +225,7 @@ Item {
                             pixelSize: Appearance.font.pixelSize.small - ((text.length - 1) * (text !== "10") * 2)
                             family: Config.options?.bar.workspaces.useNerdFont ? Appearance.font.family.iconNerd : defaultFont
                         }
-                        text: Config.options?.bar.workspaces.numberMap[button.workspaceValue - 1] || button.workspaceValue
+                        text: Config.options?.bar.workspaces.numberMap[button.localNumber - 1] || button.localNumber
                         elide: Text.ElideRight
                         color: (root.effectiveActiveWorkspaceId == button.workspaceValue) ? 
                             Appearance.m3colors.m3onPrimary : 

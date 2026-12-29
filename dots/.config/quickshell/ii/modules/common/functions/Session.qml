@@ -25,8 +25,10 @@ Singleton {
     }
 
     function logout() {
-        closeAllWindows();
-        Quickshell.execDetached(["pkill", "-i", "Hyprland"]);
+        Quickshell.execDetached(["bash", "-c",
+            "systemctl --user stop xdg-desktop-portal.service xdg-desktop-portal-hyprland.service xdg-desktop-portal-gtk.service; " +
+            "exec hyprctl dispatch exit"
+        ]);
     }
 
     function launchTaskManager() {
