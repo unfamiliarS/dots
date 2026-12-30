@@ -4,17 +4,16 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Hyprland
 
 Item {
     id: root
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
-    readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
-
-    property string activeWindowAddress: `0x${activeWindow?.HyprlandToplevel?.address}`
-    property bool focusingThisMonitor: HyprlandData.activeWorkspace?.monitor == monitor?.name
-    property var biggestWindow: HyprlandData.biggestWindowForWorkspace(HyprlandData.monitors[root.monitor?.id]?.activeWorkspace.id)
+    readonly property int workspaceId: monitor?.activeWorkspace?.id ?? 0
+    readonly property var workspace: HyprlandData.workspaceById[workspaceId]
+    readonly property var lastWindow: HyprlandData.windowByAddress[workspace?.lastwindow]
+    readonly property var displayedWindow: lastWindow?.workspace?.id === workspaceId
+        ? lastWindow : HyprlandData.biggestWindowForWorkspace(workspaceId)
 
     implicitWidth: appName.implicitWidth
 
@@ -26,8 +25,6 @@ Item {
         font.pixelSize: Appearance.font.pixelSize.small
         color: Appearance.colors.colOnLayer0
         elide: Text.ElideRight
-        text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow
-            ? root.activeWindow?.appId
-            : root.biggestWindow?.class ?? Translation.tr("Desktop")
+        text: root.displayedWindow?.class || Translation.tr("Desktop")
     }
 }
